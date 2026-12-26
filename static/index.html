@@ -33,7 +33,7 @@ dialog .bild{border-radius:14px;overflow:hidden;max-height:46dvh}dialog .bild im
 .knopf{display:flex;align-items:center;justify-content:center;min-height:50px;width:100%;margin-top:10px;padding:8px 14px;border-radius:12px;border:1px solid var(--linie);background:none;text-decoration:none;color:var(--text);font-weight:600;text-align:center}
 .voll{background:var(--akzent);border-color:var(--akzent);color:var(--karte)}.weg{color:#c23b2a}
 @media(prefers-color-scheme:dark){.weg{color:#ff9c8c}}
-#export label{display:block;margin-top:10px;color:var(--leise);font-size:15px}#export select{width:100%;min-height:48px;border:1px solid var(--linie);border-radius:12px;background:var(--karte);padding:8px 12px;font-size:17px;color:var(--text)}#export textarea{width:100%;height:28dvh;margin-top:12px;border:1px solid var(--linie);border-radius:12px;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,sans-serif;padding:10px}
+#export label{display:block;margin-top:10px;color:var(--leise);font-size:15px}#export select{width:100%;min-height:48px;border:1px solid var(--linie);border-radius:12px;background:var(--karte);padding:8px 12px;font-size:17px;color:var(--text)}#export textarea{width:100%;height:16dvh;margin-top:12px;border:1px solid var(--linie);border-radius:12px;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,sans-serif;padding:10px}
 form label{display:block;margin-top:10px;font-size:15px;color:var(--leise)}form input{font-size:17px;color:var(--text)}
 #neu{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:auto;box-shadow:0 4px 14px #0004}
 #meldung{position:fixed;inset:auto 14px calc(84px + env(safe-area-inset-bottom));margin:0 auto;max-width:440px;background:var(--text);color:var(--bg);padding:13px 16px;border-radius:12px;z-index:9;border:0}
@@ -61,11 +61,18 @@ function alsText(){const l=auswahl(),w=$('ex-was').value;return `${TITEL[w]} (${
 function verschicken(){const d=$('export'),neu=()=>{$('ex-text').value=alsText()};
  const wahl=(id,t,o)=>el('label',{},t,el('select',{id,onchange:neu},...o.map(([v,x])=>el('option',{value:v},x))));
  d.replaceChildren(el('h2',{},'Liste verschicken'),wahl('ex-was','Welche Hamster?',[['nein','Fehlen noch'],['ja','Haben wir'],['','Alle']]),wahl('ex-serie','Welche Serie?',[['','Alle Serien'],...[...new Set(H.map(h=>h.serie))].map(s=>[s,s])]),
- el('textarea',{id:'ex-text',readonly:true,'aria-label':'Vorschau'}),
- ...(navigator.share?[el('button',{class:'knopf voll',onclick:()=>teile({text:$('ex-text').value})},'Als Nachricht teilen')]:[]),
- el('button',{class:'knopf'+(navigator.share?'':' voll'),onclick:kopiere},'Text kopieren'),
+ el('textarea',{id:'ex-text',readonly:true,'aria-label':'Vorschau als Text'}),
+ el('button',{class:'knopf voll',onclick:e=>alsPdf(e,true)},'PDF-Tabelle verschicken'),el('button',{class:'knopf',onclick:e=>alsPdf(e)},'PDF-Tabelle speichern'),
+ ...(navigator.share?[el('button',{class:'knopf',onclick:()=>teile({text:$('ex-text').value})},'Nur Text teilen')]:[]),
+ el('button',{class:'knopf',onclick:kopiere},'Text kopieren'),
  el('button',{class:'knopf',onclick:mitBildern},'Datei mit Bildern speichern'),el('button',{class:'knopf',onclick:()=>d.close()},'Schließen'));
  $('ex-serie').value=$('serie').value;neu();d.showModal()}
+function speichere(b,name){const u=URL.createObjectURL(b),a=el('a',{href:u,download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);melde('Datei gespeichert. Du findest sie bei den Downloads.')}
+async function alsPdf(e,teilen){const k=e.currentTarget;k.disabled=true;try{let r;try{r=await fetch('/api/liste.pdf?'+new URLSearchParams({was:$('ex-was').value,serie:$('ex-serie').value}))}catch{throw Error('Keine Verbindung. Bitte die Seite neu laden.')}
+ if(!r.ok||!r.headers.get('Content-Type')?.includes('pdf'))throw Error('Bitte die Seite neu laden und wieder anmelden.');
+ const f=new File([await r.blob()],'hamsterliste.pdf',{type:'application/pdf'});
+ if(teilen&&navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return}catch(x){if(x.name==='AbortError')return}
+ speichere(f,f.name)}catch(x){melde(x.message)}finally{k.disabled=false}}
 async function teile(x){try{await navigator.share(x)}catch(e){if(e.name!=='AbortError')melde('Teilen hat nicht geklappt. Bitte den Text kopieren.')}}
 async function kopiere(){const t=$('ex-text');try{await navigator.clipboard.writeText(t.value)}catch{t.focus();t.select();if(!document.execCommand('copy')){melde('Bitte den markierten Text von Hand kopieren.');return}}melde('Text kopiert.')}
 async function klein(h){if(!h.bild)return null;try{const r=await fetch('/bilder/'+h.bild);if(!r.ok)return null;const b=await createImageBitmap(await r.blob()),s=Math.min(1,360/Math.max(b.width,b.height)),c=el('canvas');c.width=Math.max(1,Math.round(b.width*s));c.height=Math.max(1,Math.round(b.height*s));c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();return c.toDataURL('image/jpeg',.8)}catch{return null}}
@@ -73,7 +80,7 @@ async function mitBildern(e){const k=e.currentTarget;k.disabled=true;melde('Date
  doc.documentElement.lang='de';doc.head.append(el('meta',{name:'viewport',content:'width=device-width,initial-scale=1'}),el('style',{},'body{font:16px/1.4 system-ui,sans-serif;max-width:900px;margin:auto;padding:16px;color:#38281c;background:#fff}h1{font-size:24px}h2{font-size:19px;margin:24px 0 8px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}.k{border:1px solid #ddcdb9;border-radius:10px;overflow:hidden;break-inside:avoid}.k img{width:100%;aspect-ratio:1;object-fit:cover;display:block}.k div{padding:8px;overflow-wrap:anywhere}.k small{display:block;color:#75604f}'));
  doc.head.prepend(el('meta',{charset:'utf-8'}));doc.body.append(el('h1',{},`${t} (${l.length})`));
  for(const[s,g]of gruppen(l)){const x=el('div',{class:'g'});for(const h of g){const b=await klein(h);x.append(el('div',{class:'k'},b?el('img',{src:b,alt:h.name}):null,el('div',{},el('strong',{},(alle&&h.habe?'✓ ':'')+h.name),el('small',{},kurz(h)),el('small',{},h.original))))}doc.body.append(el('h2',{},s),x)}
- const u=URL.createObjectURL(new Blob(['<!DOCTYPE html>'+doc.documentElement.outerHTML],{type:'text/html'})),a=el('a',{href:u,download:'hamsterliste.html'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);melde('Datei gespeichert. Du findest sie bei den Downloads.')}catch{melde('Die Datei konnte nicht erstellt werden.')}finally{k.disabled=false}}
+ speichere(new Blob(['<!DOCTYPE html>'+doc.documentElement.outerHTML],{type:'text/html'}),'hamsterliste.html')}catch{melde('Die Datei konnte nicht erstellt werden.')}finally{k.disabled=false}}
 let uhr;function melde(t){const m=$('meldung');m.textContent=t;try{m.hidePopover();m.showPopover()}catch{}clearTimeout(uhr);uhr=setTimeout(()=>{try{m.hidePopover()}catch{}},4500)}
 async function api(m,p,b){laufend++;try{let r;try{r=await fetch('/api/hamster'+p,{method:m,headers:{'X-Hamster':'1'},body:b instanceof Blob?b:b&&JSON.stringify(b)})}catch{throw Error('Keine Verbindung. Bitte prüfen und die Seite neu laden.')}
 let j;try{j=await r.json()}catch{throw Error('Bitte die Seite neu laden und wieder anmelden.')}if(!r.ok)throw Error(j.fehler||'Das hat nicht geklappt');return j}finally{laufend--}}

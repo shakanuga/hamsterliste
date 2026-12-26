@@ -2,6 +2,9 @@
 import json, os, re, secrets, sqlite3, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
+
+import pdf
 
 HIER = Path(__file__).parent
 DATEN = Path(os.environ.get("DATEN", "/data"))
@@ -119,6 +122,21 @@ class Seite(BaseHTTPRequestHandler):
                 finally:
                     c.close()
                 return self.senden(200, zeilen)
+            if pfad == "/api/liste.pdf":
+                q = parse_qs(self.path.partition("?")[2])
+                was, serie = q.get("was", [""])[0], q.get("serie", [""])[0]
+                if was not in pdf.TITEL:
+                    raise Fehler(400, "Ungültige Auswahl")
+                c = db()
+                try:
+                    alle = [dict(z) for z in c.execute("SELECT * FROM hamster ORDER BY id")]
+                finally:
+                    c.close()
+                folge = list(dict.fromkeys(h["serie"] for h in alle))
+                liste = [h for h in alle if (not serie or h["serie"] == serie)
+                         and (not was or bool(h["habe"]) == (was == "ja"))]
+                liste.sort(key=lambda h: folge.index(h["serie"]))
+                return self.senden(200, pdf.tabelle(liste, was, serie), "application/pdf")
             if re.fullmatch(r"/bilder/[0-9]+-[0-9a-f]{12}\.jpg", pfad):
                 b = BILDER / pfad.rsplit("/", 1)[1]
                 if b.is_file():

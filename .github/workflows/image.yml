@@ -20,6 +20,7 @@ jobs:
           docker build --pull -t "$IMAGE" .
           docker run -d --name test --read-only --cap-drop ALL -v /data -p 8080:8080 "$IMAGE"
           curl --retry 10 --retry-delay 1 --retry-all-errors -fsS http://localhost:8080/api/hamster | grep -q Schiedsrichter
+          curl -fsS "http://localhost:8080/api/liste.pdf" | head -c 5 | grep -q '%PDF-'
       - name: Image veröffentlichen
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
