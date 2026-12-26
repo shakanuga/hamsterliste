@@ -77,7 +77,7 @@ def tabelle(hamster, was="", serie=""):
         y = H - RAND
         if len(seiten) == 1:
             s.append(schreibe(RAND, y - 16, TITEL[was], 18, 1))
-            info = f"{len(hamster)} Hamster" + (f", Serie {serie}" if serie else "") + f", Stand {date.today():%d.%m.%Y}"
+            info = f"{len(hamster)} Hamster" + (f", davon {sum(bool(h['habe']) for h in hamster)} vorhanden" if not was else "") + (f", Serie {serie}" if serie else "") + f", Stand {date.today():%d.%m.%Y}"
             s.append(schreibe(RAND, y - 32, info, 10))
             y -= 44
         y -= 20
@@ -96,7 +96,9 @@ def tabelle(hamster, was="", serie=""):
         if y - hoehe < RAND + 16:
             kopf()
         y -= hoehe
-        if nr % 2:
+        if h["habe"] and not was:
+            kasten(y, hoehe, "0.88 0.95 0.89")
+        elif nr % 2:
             kasten(y, hoehe, "0.985 0.96 0.925")
         gitter(y, hoehe)
         kx, ky = RAND + 15.5, y + hoehe / 2 - 4.5

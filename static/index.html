@@ -60,7 +60,7 @@ const kurz=h=>[h.jahr,h.groesse&&h.groesse+' cm'].filter(Boolean).join(', ');
 function alsText(){const l=auswahl(),w=$('ex-was').value;return `${TITEL[w]} (${l.length})\n`+gruppen(l).map(([s,g])=>`\n${s}\n`+g.map(h=>`${w?'-':h.habe?'✓':'○'} ${h.name}${kurz(h)?' ('+kurz(h)+')':''}${h.original?' – '+h.original:''}`).join('\n')).join('\n')}
 function verschicken(){const d=$('export'),neu=()=>{$('ex-text').value=alsText()};
  const wahl=(id,t,o)=>el('label',{},t,el('select',{id,onchange:neu},...o.map(([v,x])=>el('option',{value:v},x))));
- d.replaceChildren(el('h2',{},'Liste verschicken'),wahl('ex-was','Welche Hamster?',[['nein','Fehlen noch'],['ja','Haben wir'],['','Alle']]),wahl('ex-serie','Welche Serie?',[['','Alle Serien'],...[...new Set(H.map(h=>h.serie))].map(s=>[s,s])]),
+ d.replaceChildren(el('h2',{},'Liste verschicken'),wahl('ex-was','Welche Hamster?',[['','Alle, vorhandene abgehakt'],['nein','Nur was noch fehlt'],['ja','Nur was wir haben']]),wahl('ex-serie','Welche Serie?',[['','Alle Serien'],...[...new Set(H.map(h=>h.serie))].map(s=>[s,s])]),
  el('textarea',{id:'ex-text',readonly:true,'aria-label':'Vorschau als Text'}),
  el('button',{class:'knopf voll',onclick:e=>alsPdf(e,true)},'PDF-Tabelle verschicken'),el('button',{class:'knopf',onclick:e=>alsPdf(e)},'PDF-Tabelle speichern'),
  ...(navigator.share?[el('button',{class:'knopf',onclick:()=>teile({text:$('ex-text').value})},'Nur Text teilen')]:[]),
