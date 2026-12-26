@@ -1,0 +1,10 @@
+services:
+  hamsterliste:
+    image: ghcr.io/shakanuga/hamsterliste:latest
+    container_name: hamsterliste
+    restart: unless-stopped
+    ports: ["8775:8080"]
+    volumes: ["/mnt/user/appdata/hamsterliste/data:/data"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

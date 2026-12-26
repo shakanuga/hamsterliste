@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hamsterliste</title><meta name="theme-color" content="#fbf4ea">
+<link rel="manifest" href="/manifest.json" crossorigin="use-credentials"><link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
+<style>
+:root{--bg:#fbf4ea;--karte:#fff;--text:#38281c;--leise:#75604f;--linie:#e6d8c6;--akzent:#a64b12;--gut:#2c7a48;--gutbg:#e5f3e8;--leer:#f3e6d3}
+@media(prefers-color-scheme:dark){:root{--bg:#1e1713;--karte:#2b211b;--text:#f6eadc;--leise:#c2ac98;--linie:#46382e;--akzent:#f0a060;--gut:#7fcf98;--gutbg:#233a2b;--leer:#382b22}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.4 system-ui,sans-serif;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--akzent);outline-offset:2px}
+.b{max-width:1000px;margin:auto;padding:0 14px}
+header{padding-top:18px}h1{font-size:27px;margin:0}
+#stand{margin:4px 0 8px;font-size:18px}progress{width:100%;height:12px;accent-color:var(--gut)}
+#leiste{position:sticky;top:0;background:var(--bg);z-index:2;padding:10px 0;border-bottom:1px solid var(--linie)}
+#leiste input,#leiste select,form input{width:100%;min-height:48px;border:1px solid var(--linie);border-radius:12px;background:var(--karte);padding:8px 12px}
+.reihe{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+h2{font-size:20px;margin:24px 0 10px;display:flex;justify-content:space-between;gap:10px}h2 small{font-weight:400;color:var(--leise);font-size:16px}
+.gitter{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px}
+.karte{background:var(--karte);border:2px solid var(--linie);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.karte.ja{border-color:var(--gut)}
+.auf{border:0;background:none;padding:0;text-align:left;flex:1;display:flex;flex-direction:column}
+.bild{width:100%;aspect-ratio:1;background:var(--leer);display:grid;place-items:center;align-content:center;gap:4px;color:var(--leise);font-size:14px}
+.bild b{font-size:42px;line-height:1}.bild img{width:100%;height:100%;object-fit:cover;display:block}
+.txt{padding:9px 11px;overflow-wrap:anywhere}.txt strong{display:block;line-height:1.25}.txt span{color:var(--leise);font-size:15px}
+.haken{border:0;border-top:1px solid var(--linie);background:none;min-height:50px;width:100%;font-weight:600;color:var(--akzent)}
+.ja .haken{background:var(--gutbg);color:var(--gut)}
+#leer{padding:40px 0;text-align:center;color:var(--leise)}
+dialog{border:0;border-radius:20px;background:var(--karte);color:var(--text);width:min(480px,calc(100vw - 20px));max-height:92dvh;padding:18px;overflow:auto}
+dialog::backdrop{background:#0009}dialog h2{margin:12px 0 2px;font-size:23px}
+dialog .bild{border-radius:14px;overflow:hidden;max-height:46dvh}dialog .bild img{object-fit:contain}
+.knopf{display:flex;align-items:center;justify-content:center;min-height:50px;width:100%;margin-top:10px;padding:8px 14px;border-radius:12px;border:1px solid var(--linie);background:none;text-decoration:none;color:var(--text);font-weight:600;text-align:center}
+.voll{background:var(--akzent);border-color:var(--akzent);color:var(--karte)}.weg{color:#c23b2a}
+@media(prefers-color-scheme:dark){.weg{color:#ff9c8c}}
+#export label{display:block;margin-top:10px;color:var(--leise);font-size:15px}#export select{width:100%;min-height:48px;border:1px solid var(--linie);border-radius:12px;background:var(--karte);padding:8px 12px;font-size:17px;color:var(--text)}#export textarea{width:100%;height:28dvh;margin-top:12px;border:1px solid var(--linie);border-radius:12px;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,sans-serif;padding:10px}
+form label{display:block;margin-top:10px;font-size:15px;color:var(--leise)}form input{font-size:17px;color:var(--text)}
+#neu{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:auto;box-shadow:0 4px 14px #0004}
+#meldung{position:fixed;inset:auto 14px calc(84px + env(safe-area-inset-bottom));margin:0 auto;max-width:440px;background:var(--text);color:var(--bg);padding:13px 16px;border-radius:12px;z-index:9;border:0}
+[hidden]{display:none!important}
+</style></head><body>
+<header class="b"><h1>Hamsterliste</h1><p id="stand">Wird geladen …</p><progress id="balken" value="0" max="1" aria-label="Fortschritt"></progress></header>
+<div id="leiste"><div class="b"><input id="suche" type="search" placeholder="Hamster suchen" aria-label="Hamster suchen">
+<div class="reihe"><select id="serie" aria-label="Serie"></select><select id="filter" aria-label="Anzeigen"><option value="">Alle zeigen</option><option value="ja">Haben wir</option><option value="nein">Fehlt noch</option><option value="foto">Ohne Foto</option></select></div></div></div>
+<main class="b"><div id="liste"></div><p id="leer" hidden>Kein Hamster passt zu dieser Auswahl.</p>
+<button class="knopf" id="teilen">Liste verschicken</button><button class="knopf" id="modus"></button></main>
+<button class="knopf voll" id="neu" hidden>Neuer Hamster</button>
+<dialog id="detail"></dialog><dialog id="maske"></dialog><dialog id="export"></dialog>
+<input type="file" id="datei" accept="image/*" hidden><div id="meldung" role="status" popover="manual"></div>
+<script>
+const $=i=>document.getElementById(i);let H=[],offen=null,edit=false,fotoFuer=null,laufend=0;
+try{edit=localStorage.edit==='1'}catch{}
+const ZEICHEN={'Fußball':'⚽','Weihnachten':'🎄','Valentinstag':'❤️','Ostern':'🥚','Welttierschutztag':'🐾','Sinterklaas':'🎁','Efteling':'🏰'};
+function el(t,a={},...k){const e=document.createElement(t);for(const[n,v]of Object.entries(a))n.startsWith('on')?e[n]=v:n==='class'?e.className=v:v===true?e.setAttribute(n,''):v!==false&&v!=null&&e.setAttribute(n,v);e.append(...k.filter(x=>x!=null));return e}
+// --- Liste verschicken ---
+const TITEL={nein:'Diese Hamster fehlen uns noch',ja:'Diese Hamster haben wir','':'Alle Hamster'};
+const auswahl=()=>{const w=$('ex-was').value,s=$('ex-serie').value;return H.filter(h=>(!s||h.serie===s)&&(!w||(w==='ja'?h.habe:!h.habe)))};
+const gruppen=l=>[...new Set(l.map(h=>h.serie))].map(s=>[s,l.filter(h=>h.serie===s)]);
+const kurz=h=>[h.jahr,h.groesse&&h.groesse+' cm'].filter(Boolean).join(', ');
+function alsText(){const l=auswahl(),w=$('ex-was').value;return `${TITEL[w]} (${l.length})\n`+gruppen(l).map(([s,g])=>`\n${s}\n`+g.map(h=>`${w?'-':h.habe?'✓':'○'} ${h.name}${kurz(h)?' ('+kurz(h)+')':''}${h.original?' – '+h.original:''}`).join('\n')).join('\n')}
+function verschicken(){const d=$('export'),neu=()=>{$('ex-text').value=alsText()};
+ const wahl=(id,t,o)=>el('label',{},t,el('select',{id,onchange:neu},...o.map(([v,x])=>el('option',{value:v},x))));
+ d.replaceChildren(el('h2',{},'Liste verschicken'),wahl('ex-was','Welche Hamster?',[['nein','Fehlen noch'],['ja','Haben wir'],['','Alle']]),wahl('ex-serie','Welche Serie?',[['','Alle Serien'],...[...new Set(H.map(h=>h.serie))].map(s=>[s,s])]),
+ el('textarea',{id:'ex-text',readonly:true,'aria-label':'Vorschau'}),
+ ...(navigator.share?[el('button',{class:'knopf voll',onclick:()=>teile({text:$('ex-text').value})},'Als Nachricht teilen')]:[]),
+ el('button',{class:'knopf'+(navigator.share?'':' voll'),onclick:kopiere},'Text kopieren'),
+ el('button',{class:'knopf',onclick:mitBildern},'Datei mit Bildern speichern'),el('button',{class:'knopf',onclick:()=>d.close()},'Schließen'));
+ $('ex-serie').value=$('serie').value;neu();d.showModal()}
+async function teile(x){try{await navigator.share(x)}catch(e){if(e.name!=='AbortError')melde('Teilen hat nicht geklappt. Bitte den Text kopieren.')}}
+async function kopiere(){const t=$('ex-text');try{await navigator.clipboard.writeText(t.value)}catch{t.focus();t.select();if(!document.execCommand('copy')){melde('Bitte den markierten Text von Hand kopieren.');return}}melde('Text kopiert.')}
+async function klein(h){if(!h.bild)return null;try{const r=await fetch('/bilder/'+h.bild);if(!r.ok)return null;const b=await createImageBitmap(await r.blob()),s=Math.min(1,360/Math.max(b.width,b.height)),c=el('canvas');c.width=Math.max(1,Math.round(b.width*s));c.height=Math.max(1,Math.round(b.height*s));c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();return c.toDataURL('image/jpeg',.8)}catch{return null}}
+async function mitBildern(e){const k=e.currentTarget;k.disabled=true;melde('Datei wird erstellt …');try{const l=auswahl(),t=TITEL[$('ex-was').value],alle=!$('ex-was').value,doc=document.implementation.createHTMLDocument(t);
+ doc.documentElement.lang='de';doc.head.append(el('meta',{name:'viewport',content:'width=device-width,initial-scale=1'}),el('style',{},'body{font:16px/1.4 system-ui,sans-serif;max-width:900px;margin:auto;padding:16px;color:#38281c;background:#fff}h1{font-size:24px}h2{font-size:19px;margin:24px 0 8px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}.k{border:1px solid #ddcdb9;border-radius:10px;overflow:hidden;break-inside:avoid}.k img{width:100%;aspect-ratio:1;object-fit:cover;display:block}.k div{padding:8px;overflow-wrap:anywhere}.k small{display:block;color:#75604f}'));
+ doc.head.prepend(el('meta',{charset:'utf-8'}));doc.body.append(el('h1',{},`${t} (${l.length})`));
+ for(const[s,g]of gruppen(l)){const x=el('div',{class:'g'});for(const h of g){const b=await klein(h);x.append(el('div',{class:'k'},b?el('img',{src:b,alt:h.name}):null,el('div',{},el('strong',{},(alle&&h.habe?'✓ ':'')+h.name),el('small',{},kurz(h)),el('small',{},h.original))))}doc.body.append(el('h2',{},s),x)}
+ const u=URL.createObjectURL(new Blob(['<!DOCTYPE html>'+doc.documentElement.outerHTML],{type:'text/html'})),a=el('a',{href:u,download:'hamsterliste.html'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);melde('Datei gespeichert. Du findest sie bei den Downloads.')}catch{melde('Die Datei konnte nicht erstellt werden.')}finally{k.disabled=false}}
+let uhr;function melde(t){const m=$('meldung');m.textContent=t;try{m.hidePopover();m.showPopover()}catch{}clearTimeout(uhr);uhr=setTimeout(()=>{try{m.hidePopover()}catch{}},4500)}
+async function api(m,p,b){laufend++;try{let r;try{r=await fetch('/api/hamster'+p,{method:m,headers:{'X-Hamster':'1'},body:b instanceof Blob?b:b&&JSON.stringify(b)})}catch{throw Error('Keine Verbindung. Bitte prüfen und die Seite neu laden.')}
+let j;try{j=await r.json()}catch{throw Error('Bitte die Seite neu laden und wieder anmelden.')}if(!r.ok)throw Error(j.fehler||'Das hat nicht geklappt');return j}finally{laufend--}}
+const setze=h=>{const i=H.findIndex(x=>x.id===h.id);i<0?H.push(h):H[i]=h};
+const infos=h=>[h.jahr,h.groesse&&h.groesse+' cm'].filter(Boolean).join(' · ')||'Jahr unbekannt';
+const bild=h=>el('div',{class:'bild'},h.bild?el('img',{src:'/bilder/'+h.bild,alt:h.name,loading:'lazy'}):el('b',{'aria-hidden':'true'},ZEICHEN[h.serie]||'🐹'),h.bild?null:'Noch kein Foto');
+function zeige(){
+ const n=H.filter(h=>h.habe).length;$('stand').textContent=`${n} von ${H.length} haben wir`;$('balken').max=H.length||1;$('balken').value=n;
+ const alle=[...new Set(H.map(h=>h.serie))],w=$('serie').value;$('serie').replaceChildren(el('option',{value:''},'Alle Serien'),...alle.map(s=>el('option',{value:s},s)));$('serie').value=alle.includes(w)?w:'';
+ const q=$('suche').value.trim().toLowerCase(),s=$('serie').value,f=$('filter').value;
+ const A=H.filter(h=>(!s||h.serie===s)&&(!q||[h.name,h.serie,h.original,h.notiz,h.jahr].join(' ').toLowerCase().includes(q))&&(!f||(f==='ja'?h.habe:f==='nein'?!h.habe:!h.bild)));
+ $('liste').replaceChildren(...alle.filter(x=>A.some(h=>h.serie===x)).map(x=>{const g=H.filter(h=>h.serie===x);return el('section',{},el('h2',{},x,el('small',{},`${g.filter(h=>h.habe).length} von ${g.length}`)),el('div',{class:'gitter'},...A.filter(h=>h.serie===x).map(karte)))}));
+ $('leer').hidden=!!A.length;$('neu').hidden=!edit;$('modus').textContent=edit?'Bearbeiten beenden':'Liste bearbeiten'}
+const karte=h=>el('article',{class:'karte'+(h.habe?' ja':''),'data-id':h.id},el('button',{class:'auf',onclick:()=>detail(h.id)},bild(h),el('div',{class:'txt'},el('strong',{},h.name),el('span',{},infos(h)))),
+ el('button',{class:'haken','aria-pressed':String(!!h.habe),onclick:()=>haken(h.id)},h.habe?'✓ Haben wir':'Abhaken'));
+async function haken(id){const h=H.find(x=>x.id===id),neu=!h.habe;h.habe=+neu;zeige();if(offen===id)detail(id);
+ try{setze(await api('PATCH','/'+id,{habe:neu}))}catch(e){h.habe=+!neu;melde(e.message)}zeige();if(offen===id)detail(id);
+ document.querySelector(`[data-id="${id}"] .haken`)?.focus({preventScroll:true})}
+function detail(id){const h=H.find(x=>x.id===id),d=$('detail');if(!h){d.close();return}offen=id;
+ const such='https://www.google.com/search?udm=2&q='+encodeURIComponent(`Albert Heijn hamster knuffel ${h.serie==='Efteling'?'Efteling ':''}${h.original||h.name} ${h.jahr||''}`);
+ d.replaceChildren(...[bild(h),el('h2',{},h.name),el('div',{},[h.serie,infos(h)].join(' · ')),h.original?el('div',{},'Niederländisch: '+h.original):null,h.notiz?el('div',{},h.notiz):null,
+ el('button',{class:'knopf'+(h.habe?'':' voll'),onclick:()=>haken(id)},h.habe?'✓ Haben wir (Haken entfernen)':'Abhaken'),
+ el('a',{class:'knopf',href:such,target:'_blank',rel:'noopener noreferrer'},'Bilder im Internet ansehen'),
+ el('button',{class:'knopf',onclick:()=>{fotoFuer=id;$('datei').click()}},h.bild?'Foto ersetzen':'Foto hinzufügen'),
+ edit?el('button',{class:'knopf',onclick:()=>maske(h)},'Angaben ändern'):null,
+ edit&&h.bild?el('button',{class:'knopf weg',onclick:async()=>{if(confirm('Foto wirklich löschen?'))try{setze(await api('DELETE',`/${id}/bild`));zeige();detail(id)}catch(e){melde(e.message)}}},'Foto löschen'):null,
+ edit?el('button',{class:'knopf weg',onclick:async()=>{if(confirm(`„${h.name}“ ganz aus der Liste löschen?`))try{await api('DELETE','/'+id);H=H.filter(x=>x.id!==id);d.close();zeige()}catch(e){melde(e.message)}}},'Hamster löschen'):null,
+ el('button',{class:'knopf',onclick:()=>d.close()},'Schließen')].filter(Boolean));if(!d.open)d.showModal()}
+$('detail').onclose=()=>offen=null;
+$('teilen').onclick=verschicken;
+for(const d of[$('detail'),$('maske')])d.addEventListener('click',e=>{if(e.target===d&&d.id==='detail')d.close()});
+function maske(h){const d=$('maske'),f=(n,t,x={})=>el('label',{},t,el('input',{name:n,value:h?.[n]??'',maxlength:300,...x}));
+ d.replaceChildren(el('h2',{},h?'Angaben ändern':'Neuer Hamster'),el('form',{onsubmit:async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));for(const k of['jahr','groesse'])v[k]=v[k]?+v[k]:null;const k=e.submitter;k.disabled=true;
+ try{const r=await api(h?'PATCH':'POST',h?'/'+h.id:'',v);setze(r);d.close();zeige();detail(r.id);if(!h)melde('Gespeichert. Jetzt kannst du ein Foto hinzufügen.')}catch(x){melde(x.message);k.disabled=false}}},
+ f('name','Name',{required:true}),f('serie','Serie',{required:true,list:'serien'}),el('datalist',{id:'serien'},...[...new Set(H.map(x=>x.serie))].map(s=>el('option',{value:s}))),
+ f('jahr','Jahr (falls bekannt)',{type:'number',min:1990,max:2100}),f('groesse','Größe in cm (falls bekannt)',{type:'number',min:1,max:500}),f('original','Niederländischer Name'),f('notiz','Notiz'),
+ el('button',{class:'knopf voll'},'Speichern'),el('button',{class:'knopf',type:'button',onclick:()=>d.close()},'Abbrechen')));d.showModal()}
+async function foto(id,datei){try{melde('Foto wird gespeichert …');let b;try{b=await createImageBitmap(datei,{imageOrientation:'from-image'})}catch{throw Error('Dieses Bild kann nicht gelesen werden.')}
+ const s=Math.min(1,1200/Math.max(b.width,b.height)),c=el('canvas');c.width=Math.max(1,Math.round(b.width*s));c.height=Math.max(1,Math.round(b.height*s));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);
+ const j=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));setze(await api('PUT',`/${id}/bild`,j));zeige();if(offen===id)detail(id);melde('Foto gespeichert.')}catch(e){melde(e.message)}}
+$('datei').onchange=e=>{const d=e.target.files[0];e.target.value='';if(d&&fotoFuer)foto(fotoFuer,d)};
+addEventListener('paste',e=>{if(!offen||$('maske').open)return;const d=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(d){e.preventDefault();foto(offen,d)}});
+$('suche').oninput=$('serie').onchange=$('filter').onchange=zeige;$('neu').onclick=()=>maske();
+$('modus').onclick=()=>{edit=!edit;try{localStorage.edit=edit?'1':'0'}catch{}zeige();melde(edit?'Du kannst jetzt Hamster hinzufügen, ändern und löschen.':'Bearbeiten beendet.')};
+async function laden(erst){if(laufend||document.hidden)return;try{const n=await api('GET','');if(laufend)return;if(erst||JSON.stringify(n)!==JSON.stringify(H)){H=n;zeige();if(offen&&!$('maske').open)detail(offen)}}catch(e){if(erst){$('stand').textContent=e.message}}}
+laden(true);setInterval(laden,20000);document.addEventListener('visibilitychange',()=>laden());
+</script></body></html>
