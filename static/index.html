@@ -106,7 +106,7 @@ function detail(id){const h=H.find(x=>x.id===id),d=$('detail');if(!h){d.close();
  el('a',{class:'knopf',href:such,target:'_blank',rel:'noopener noreferrer'},'Bilder im Internet ansehen'),
  el('button',{class:'knopf',onclick:()=>{fotoFuer=id;$('datei').click()}},h.bild?'Foto ersetzen':'Foto hinzufügen'),
  edit?el('button',{class:'knopf',onclick:()=>maske(h)},'Angaben ändern'):null,
- edit&&h.bild?el('button',{class:'knopf weg',onclick:async()=>{if(confirm('Foto wirklich löschen?'))try{setze(await api('DELETE',`/${id}/bild`));zeige();detail(id)}catch(e){melde(e.message)}}},'Foto löschen'):null,
+ h.bild?el('button',{class:'knopf weg',onclick:async()=>{if(confirm('Foto wirklich löschen?'))try{setze(await api('DELETE',`/${id}/bild`));zeige();detail(id)}catch(e){melde(e.message)}}},'Foto löschen'):null,
  edit?el('button',{class:'knopf weg',onclick:async()=>{if(confirm(`„${h.name}“ ganz aus der Liste löschen?`))try{await api('DELETE','/'+id);H=H.filter(x=>x.id!==id);d.close();zeige()}catch(e){melde(e.message)}}},'Hamster löschen'):null,
  el('button',{class:'knopf',onclick:()=>d.close()},'Schließen')].filter(Boolean));if(!d.open)d.showModal()}
 $('detail').onclose=()=>offen=null;
