@@ -26,6 +26,8 @@ BREITEN = [[int(x) for x in t.split()] for t in ("""
     611 611 611 611 611 556 611 556""")]
 B, H, RAND = 595, 842, 36
 SPALTEN = (("Haben", 40), ("Hamster", 160), ("Serie", 88), ("Jahr", 34), ("Größe", 44), ("Niederländischer Name", 157))
+SPALTEN_FOTO = (("Haben", 40), ("Foto", 70), ("Hamster", 140), ("Serie", 80), ("Jahr", 34), ("Größe", 44), ("Niederländischer Name", 115))
+FOTO_B, FOTO_H = 62, 78
 TITEL = {"nein": "Diese Hamster fehlen uns noch", "ja": "Diese Hamster haben wir", "": "Unsere Hamster-Sammlung"}
 
 
@@ -56,7 +58,21 @@ def schreibe(x, y, text, gr, fett=0, farbe="0.15 0.1 0.07"):
     return f"BT {farbe} rg /F{fett + 1} {gr} Tf {x:.1f} {y:.1f} Td (".encode() + t + b") Tj ET\n"
 
 
-def tabelle(hamster, was="", serie=""):
+def jpeg_masse(b):
+    """Breite, Höhe und Farbkanäle eines JPEGs, None bei allem anderen."""
+    i = 2
+    while b[:2] == b"\xff\xd8" and i + 10 <= len(b) and b[i] == 255:
+        if b[i + 1] in (0xC0, 0xC1, 0xC2):
+            h, w, k = int.from_bytes(b[i + 5:i + 7], "big"), int.from_bytes(b[i + 7:i + 9], "big"), b[i + 9]
+            return (w, h, k) if w and h and k in (1, 3) else None
+        i += 2 + int.from_bytes(b[i + 2:i + 4], "big")
+    return None
+
+
+def tabelle(hamster, was="", serie="", fotos=None):
+    """fotos: None = ohne Fotospalte, sonst {Hamster-Nummer: JPEG-Bytes}."""
+    spalten = SPALTEN if fotos is None else SPALTEN_FOTO
+    bilder = {n: (b, m) for n, b in (fotos or {}).items() if (m := jpeg_masse(b))}
     seiten, s, y = [], [], 0
     gr, zh = 9, 11.5
 
@@ -66,7 +82,7 @@ def tabelle(hamster, was="", serie=""):
     def gitter(y, h):
         x = RAND
         s.append(b"0.8 0.73 0.65 RG 0.6 w\n")
-        for _, b in SPALTEN:
+        for _, b in spalten:
             s.append(f"{x} {y:.1f} {b} {h:.1f} re S\n".encode())
             x += b
 
@@ -84,15 +100,19 @@ def tabelle(hamster, was="", serie=""):
         kasten(y, 20, "0.65 0.29 0.07")
         gitter(y, 20)
         x = RAND
-        for t, b in SPALTEN:
+        for t, b in spalten:
             s.append(schreibe(x + 5, y + 6.5, t, gr, 1, "1 1 1"))
             x += b
 
     kopf()
     for nr, h in enumerate(hamster):
         werte = ("", h["name"], h["serie"], str(h["jahr"] or ""), f"{h['groesse']} cm" if h["groesse"] else "", h["original"])
-        zellen = [umbrechen(t, b - 10, gr) for t, (_, b) in zip(werte, SPALTEN)]
+        if fotos is not None:
+            werte = ("", *werte)
+        zellen = [umbrechen(t, b - 10, gr) for t, (_, b) in zip(werte, spalten)]
         hoehe = max(map(len, zellen)) * zh + 5.5
+        if h["id"] in bilder:
+            hoehe = max(hoehe, FOTO_H + 6)
         if y - hoehe < RAND + 16:
             kopf()
         y -= hoehe
@@ -105,11 +125,19 @@ def tabelle(hamster, was="", serie=""):
         s.append(f"0.35 0.27 0.2 RG 0.8 w {kx} {ky:.1f} 9 9 re S\n".encode())
         if h["habe"]:
             s.append(f"0.1 0.45 0.22 RG 1.7 w {kx + 1.8} {ky + 4.5:.1f} m {kx + 3.8} {ky + 2:.1f} l {kx + 7.5} {ky + 7.2:.1f} l S\n".encode())
+        if h["id"] in bilder:
+            fw, fh, _ = bilder[h["id"]][1]
+            f = min(FOTO_B / fw, FOTO_H / fh)
+            fx, fy = RAND + spalten[0][1] + (spalten[1][1] - fw * f) / 2, y + (hoehe - fh * f) / 2
+            s.append(f"q {fw * f:.2f} 0 0 {fh * f:.2f} {fx:.2f} {fy:.2f} cm /B{h['id']} Do Q\n".encode())
         x = RAND
-        for i, (z, (_, b)) in enumerate(zip(zellen, SPALTEN)):
+        for z, (_, b) in zip(zellen, spalten):
+            oben = y + hoehe - 3 - gr
+            if h["id"] in bilder:  # Text neben dem Foto mittig
+                oben -= (hoehe - len(z) * zh - 5.5) / 2
             for n, t in enumerate(z):
                 if t:
-                    s.append(schreibe(x + 5, y + hoehe - 3 - gr - n * zh, t, gr))
+                    s.append(schreibe(x + 5, oben - n * zh, t, gr))
             x += b
     for n, t in enumerate(seiten, 1):
         fuss = f"Seite {n} von {len(seiten)}"
@@ -118,11 +146,17 @@ def tabelle(hamster, was="", serie=""):
     obj = [b"<</Type/Catalog/Pages 2 0 R/Lang(de)>>", b"",
            b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
            b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>"]
+    xobj = []
+    for n, (b, (w, h, k)) in bilder.items():
+        obj.append(b"<</Type/XObject/Subtype/Image/Width %d/Height %d/ColorSpace/%s/BitsPerComponent 8/Filter/DCTDecode/Length %d>>stream\n"
+                   % (w, h, b"DeviceGray" if k == 1 else b"DeviceRGB", len(b)) + b + b"\nendstream")
+        xobj.append(b"/B%d %d 0 R" % (n, len(obj)))
+    xobj = b"/XObject<<" + b"".join(xobj) + b">>" if xobj else b""
     kinder = []
     for t in seiten:
         d = zlib.compress(b"".join(t))
         obj.append(b"<</Length %d/Filter/FlateDecode>>stream\n" % len(d) + d + b"\nendstream")
-        obj.append(b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 %d %d]/Contents %d 0 R/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>>>" % (B, H, len(obj)))
+        obj.append(b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 %d %d]/Contents %d 0 R/Resources<</Font<</F1 3 0 R/F2 4 0 R>>%s>>>>" % (B, H, len(obj), xobj))
         kinder.append(b"%d 0 R" % len(obj))
     obj[1] = b"<</Type/Pages/Count %d/Kids[" % len(kinder) + b" ".join(kinder) + b"]>>"
     aus, orte = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n", []

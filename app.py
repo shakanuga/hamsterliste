@@ -1,5 +1,5 @@
 """Hamsterliste: kleine Sammel-Checkliste. Braucht nur Python, keine Zusatzpakete."""
-import json, os, re, secrets, sqlite3, threading
+import base64, json, os, re, secrets, sqlite3, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -11,6 +11,7 @@ DATEN = Path(os.environ.get("DATEN", "/data"))
 BILDER = DATEN / "bilder"
 PORT = int(os.environ.get("PORT", "8080"))
 MAX_BILD = 6 * 1024 * 1024
+MAX_FOTOS = 40 * 1024 * 1024
 FELDER = ("name", "serie", "original", "notiz")
 SPERRE = threading.Lock()
 STATISCH = {"/": ("index.html", "text/html; charset=utf-8"),
@@ -108,6 +109,24 @@ class Seite(BaseHTTPRequestHandler):
             raise Fehler(413, "Die Datei ist zu groß")
         return self.rfile.read(n)
 
+    def liste_pdf(self, fotos=None):
+        q = parse_qs(self.path.partition("?")[2])
+        was, serie = q.get("was", [""])[0], q.get("serie", [""])[0]
+        if was not in pdf.TITEL:
+            raise Fehler(400, "Ungültige Auswahl")
+        c = db()
+        try:
+            alle = [dict(z) for z in c.execute("SELECT * FROM hamster ORDER BY id")]
+        finally:
+            c.close()
+        folge = list(dict.fromkeys(h["serie"] for h in alle))
+        liste = [h for h in alle if (not serie or h["serie"] == serie)
+                 and (not was or bool(h["habe"]) == (was == "ja"))]
+        liste.sort(key=lambda h: folge.index(h["serie"]))
+        if fotos is not None:
+            fotos = {h["id"]: fotos[h["id"]] for h in liste if h["id"] in fotos}
+        return self.senden(200, pdf.tabelle(liste, was, serie, fotos), "application/pdf")
+
     def bearbeiten(self):
         pfad = self.path.split("?")[0]
         m = self.command
@@ -123,26 +142,19 @@ class Seite(BaseHTTPRequestHandler):
                     c.close()
                 return self.senden(200, zeilen)
             if pfad == "/api/liste.pdf":
-                q = parse_qs(self.path.partition("?")[2])
-                was, serie = q.get("was", [""])[0], q.get("serie", [""])[0]
-                if was not in pdf.TITEL:
-                    raise Fehler(400, "Ungültige Auswahl")
-                c = db()
-                try:
-                    alle = [dict(z) for z in c.execute("SELECT * FROM hamster ORDER BY id")]
-                finally:
-                    c.close()
-                folge = list(dict.fromkeys(h["serie"] for h in alle))
-                liste = [h for h in alle if (not serie or h["serie"] == serie)
-                         and (not was or bool(h["habe"]) == (was == "ja"))]
-                liste.sort(key=lambda h: folge.index(h["serie"]))
-                return self.senden(200, pdf.tabelle(liste, was, serie), "application/pdf")
+                return self.liste_pdf()
             if re.fullmatch(r"/bilder/[0-9]+-[0-9a-f]{12}\.jpg", pfad):
                 b = BILDER / pfad.rsplit("/", 1)[1]
                 if b.is_file():
                     return self.senden(200, b.read_bytes(), "image/jpeg", "private, max-age=31536000, immutable")
             raise Fehler(404, "Nicht gefunden")
 
+        if m == "POST" and pfad == "/api/liste.pdf":  # verkleinerte Fotos kommen vom Browser mit
+            try:
+                fotos = {int(n): base64.b64decode(b, validate=True) for n, b in json.loads(self.koerper(MAX_FOTOS)).items()}
+            except (ValueError, TypeError, AttributeError):
+                raise Fehler(400, "Ungültige Fotos")
+            return self.liste_pdf(fotos)
         roh = self.koerper(MAX_BILD if pfad.endswith("/bild") else 10000)
         treffer = re.fullmatch(r"/api/hamster(?:/(\d{1,9})(/bild)?)?", pfad)
         if not treffer:

@@ -63,16 +63,19 @@ function verschicken(){const d=$('export'),neu=()=>{$('ex-text').value=alsText()
  d.replaceChildren(el('h2',{},'Liste verschicken'),wahl('ex-was','Welche Hamster?',[['','Alle, vorhandene abgehakt'],['nein','Nur was noch fehlt'],['ja','Nur was wir haben']]),wahl('ex-serie','Welche Serie?',[['','Alle Serien'],...[...new Set(H.map(h=>h.serie))].map(s=>[s,s])]),
  el('textarea',{id:'ex-text',readonly:true,'aria-label':'Vorschau als Text'}),
  el('button',{class:'knopf voll',onclick:e=>alsPdf(e,true)},'PDF-Tabelle verschicken'),el('button',{class:'knopf',onclick:e=>alsPdf(e)},'PDF-Tabelle speichern'),
+ el('button',{class:'knopf',onclick:e=>alsPdf(e,true,true)},'PDF mit Bildern verschicken'),el('button',{class:'knopf',onclick:e=>alsPdf(e,false,true)},'PDF mit Bildern speichern'),
  ...(navigator.share?[el('button',{class:'knopf',onclick:()=>teile({text:$('ex-text').value})},'Nur Text teilen')]:[]),
  el('button',{class:'knopf',onclick:kopiere},'Text kopieren'),
- el('button',{class:'knopf',onclick:mitBildern},'Datei mit Bildern speichern'),el('button',{class:'knopf',onclick:()=>d.close()},'Schließen'));
+ el('button',{class:'knopf',onclick:mitBildern},'Webseite mit Bildern speichern'),el('button',{class:'knopf',onclick:()=>d.close()},'Schließen'));
  $('ex-serie').value=$('serie').value;neu();d.showModal()}
 function speichere(b,name){const u=URL.createObjectURL(b),a=el('a',{href:u,download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);melde('Datei gespeichert. Du findest sie bei den Downloads.')}
-async function alsPdf(e,teilen){const k=e.currentTarget;k.disabled=true;try{let r;try{r=await fetch('/api/liste.pdf?'+new URLSearchParams({was:$('ex-was').value,serie:$('ex-serie').value}))}catch{throw Error('Keine Verbindung. Bitte die Seite neu laden.')}
+async function alsPdf(e,teilen,fotos){const k=e.currentTarget,t=k.textContent;k.disabled=true;try{let r,o={};const u='/api/liste.pdf?'+new URLSearchParams({was:$('ex-was').value,serie:$('ex-serie').value});
+ if(fotos){k.textContent='Bilder werden vorbereitet …';const f={},l=auswahl().filter(h=>h.bild);await Promise.all([0,1,2,3,4,5].map(async i=>{for(;i<l.length;i+=6){const b=await klein(l[i]);if(b)f[l[i].id]=b.split(',')[1]}}));o={method:'POST',headers:{'X-Hamster':'1','Content-Type':'application/json'},body:JSON.stringify(f)}}
+ try{r=await fetch(u,o)}catch{throw Error('Keine Verbindung. Bitte die Seite neu laden.')}
  if(!r.ok||!r.headers.get('Content-Type')?.includes('pdf'))throw Error('Bitte die Seite neu laden und wieder anmelden.');
- const f=new File([await r.blob()],'hamsterliste.pdf',{type:'application/pdf'});
+ const f=new File([await r.blob()],fotos?'hamsterliste-mit-bildern.pdf':'hamsterliste.pdf',{type:'application/pdf'});
  if(teilen&&navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return}catch(x){if(x.name==='AbortError')return}
- speichere(f,f.name)}catch(x){melde(x.message)}finally{k.disabled=false}}
+ speichere(f,f.name)}catch(x){melde(x.message)}finally{k.disabled=false;k.textContent=t}}
 async function teile(x){try{await navigator.share(x)}catch(e){if(e.name!=='AbortError')melde('Teilen hat nicht geklappt. Bitte den Text kopieren.')}}
 async function kopiere(){const t=$('ex-text');try{await navigator.clipboard.writeText(t.value)}catch{t.focus();t.select();if(!document.execCommand('copy')){melde('Bitte den markierten Text von Hand kopieren.');return}}melde('Text kopiert.')}
 async function klein(h){if(!h.bild)return null;try{const r=await fetch('/bilder/'+h.bild);if(!r.ok)return null;const b=await createImageBitmap(await r.blob()),s=Math.min(1,360/Math.max(b.width,b.height)),c=el('canvas');c.width=Math.max(1,Math.round(b.width*s));c.height=Math.max(1,Math.round(b.height*s));c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();return c.toDataURL('image/jpeg',.8)}catch{return null}}

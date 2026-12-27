@@ -6,7 +6,7 @@ Checkliste für Plüschhamster mit Fotos, fürs Handy gemacht.
 
 - Hamster abhaken, suchen und nach Serie oder „Fehlt noch“ filtern
 - Fotos hinzufügen, neue Hamster nachtragen
-- Liste verschicken: als PDF-Tabelle, als Text oder als Datei mit Bildern
+- Liste verschicken: als PDF-Tabelle (mit oder ohne Bilder), als Text oder als Webseite mit Bildern
 
 ## Start auf Unraid
 
